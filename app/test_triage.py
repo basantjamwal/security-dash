@@ -387,7 +387,7 @@ def test_preview_replies_to_the_report_subject():
 
 def test_preview_has_a_paragraph_for_each_action():
     decisions = _preview().decisions
-    assert set(decisions) == {"accept", "reject", "duplicate"}
+    assert set(decisions) == {"accept", "reject", "duplicate", "inactive"}
     assert "Cassandra" in decisions["reject"]
     assert all(text for text in decisions.values())
 
@@ -415,3 +415,19 @@ def test_preview_duplicate_prefix_and_suffix_do_not_contain_each_other():
     preview = triage.message_preview("cassandra", _report(), "J. Doe")
     assert "duplicate_of" not in preview.duplicate_prefix
     assert "duplicate_of" not in preview.duplicate_suffix
+
+
+def test_inactive_is_a_known_action():
+    decision = _decide({"message_id": "<abc@cassandra.apache.org>", "action": "inactive", "tag": "2024-03-01 a flaw"})
+    assert decision.action is TriageAction.INACTIVE
+
+
+def test_submit_posts_inactive_to_the_close_inactive_endpoint(monkeypatch):
+    posts = _submit(monkeypatch, {"message_id": "<abc@cassandra.apache.org>", "action": "inactive", "tag": "2024-03-01 a flaw"})
+    url, body = posts[0]
+    assert url == "http://backend:5002/triage/close-inactive"
+    assert "duplicate_of" not in body
+
+
+def test_preview_inactive_paragraph_is_the_closing_text():
+    assert "haven't heard from you" in _preview().decisions["inactive"]

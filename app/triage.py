@@ -40,6 +40,7 @@ class TriageAction(enum.StrEnum):
     ACCEPT = "accept"
     REJECT = "reject"
     DUPLICATE = "duplicate"
+    INACTIVE = "inactive"
 
 MAX_FEEDBACK_LENGTH = 10_000
 _DUPLICATE_SENTINEL = "\x00"
@@ -67,6 +68,12 @@ _DECISION_PARAGRAPHS: dict[TriageAction, str] = {
         "of an already-tracked report ({duplicate_of}), and is working on a fix. "
         "You will be notified once a release containing the fix is available, "
         "and are asked to keep the report confidential until then."
+    ),
+    TriageAction.INACTIVE: (
+        "Since we haven't heard from you on our request for additional information "
+        "this report is not actionable for us. We have no choice but to close this "
+        "report from our side, but would be happy to reopen when you can provide "
+        "the requested information."
     ),
 }
 _CLOSING_GREETING = "Kind regards,"
@@ -151,6 +158,7 @@ def message_preview(
 CONFIRMATION_MESSAGES: dict[TriageAction, str] = {
     TriageAction.ACCEPT: "Thanks for triaging and accepting this report! Notification emails have been sent, please allowfor a day or so before this acceptance is reflected in this dashboard.",
     TriageAction.REJECT: "Thanks for triaging and rejecting this report! Notification emails have been sent, please allow for a day or so before this acceptance is reflected in this dashboard.",
+    TriageAction.INACTIVE: "Thanks for closing this report due to inactivity! Notification emails have been sent, please allow for a day or so before this closure is reflected in this dashboard.",
     TriageAction.DUPLICATE: "Thanks for triaging and accepting this report as a duplicate! Notification emails have been sent, please allow for a day or so before this acceptance is reflected in this dashboard.",
 }
 
@@ -277,10 +285,26 @@ class RejectReport:
     """Feedback for the reporter; may be empty."""
     duplicate_of: str
 
+@dataclasses.dataclass(frozen=True)
+class CloseInactiveReport:
+    """Body of a POST to the notification API's close-inactive endpoint."""
+    sender: str
+    """ASF id of the PMC member who took the decision."""
+    sender_name: str
+    """Full name of the PMC member who took the decision."""
+    pmc: str
+    """The PMC for this report"""
+    tag: str
+    """The label the security team gave the thread."""
+    message_id: str
+    response: str
+    """Feedback for the reporter; may be empty."""
+
 _ENDPOINTS: dict[TriageAction, tuple[str, type]] = {
     TriageAction.ACCEPT: ("/triage/accept", AcceptReport),
     TriageAction.REJECT: ("/triage/reject", RejectReport),
     TriageAction.DUPLICATE: ("/triage/accept", AcceptReport),
+    TriageAction.INACTIVE: ("/triage/close-inactive", CloseInactiveReport),
 }
 
 SUBMIT_TIMEOUT_SECONDS = 30
@@ -299,15 +323,17 @@ async def submit(decision: TriageDecision) -> None:
     """
     path, report_type = _ENDPOINTS[decision.action]
     url = config.get().backend.rstrip("/") + path
-    report = report_type(
+    fields = dict(
         sender=decision.uid,
         sender_name=decision.name,
         pmc=decision.project,
         tag=decision.report.security_team_name,
         message_id=decision.report.message_id,
         response=decision.feedback,
-        duplicate_of=decision.duplicate_of,
     )
+    if any(f.name == "duplicate_of" for f in dataclasses.fields(report_type)):
+        fields["duplicate_of"] = decision.duplicate_of
+    report = report_type(**fields)
 
     timeout = aiohttp.ClientTimeout(total=SUBMIT_TIMEOUT_SECONDS)
     try:

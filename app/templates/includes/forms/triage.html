@@ -38,6 +38,10 @@
         <input type="radio" name="action" value="reject" />
         No, this is not a vulnerability
       </label>
+      <label>
+        <input type="radio" name="action" value="inactive" />
+        Not enough information, and the reporter has not responded (close as inactive)
+      </label>
     </fieldset>
 
     <div class="triage-preview">
@@ -49,10 +53,11 @@
       <div class="triage-body">
         <p>{{ preview.salutation }}</p>
         <p>
-	  <span>{{ preview.opening }}</span>
+	  <span class="triage-opening">{{ preview.opening }}</span>
 	  <span class="triage-if-accept">{{ preview.decisions['accept'] }}</span>
 	  <span class="triage-if-duplicate">{{ preview.duplicate_prefix }}<input type="text" name="duplicate_of" placeholder="e.g. CVE-2024-12345" size="20" />{{ preview.duplicate_suffix }}</span>
           <span class="triage-if-reject">{{ preview.decisions['reject'] }}</span>
+          <span class="triage-if-inactive">{{ preview.decisions['inactive'] }}</span>
 	</p>
         <label class="triage-feedback">
           <textarea name="feedback"

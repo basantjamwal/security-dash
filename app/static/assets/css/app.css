@@ -320,14 +320,21 @@ footer p {
    under .triage-js, for the same reason as the preview above. */
 .triage form.triage-js .triage-if-accept,
 .triage form.triage-js .triage-if-reject,
-.triage form.triage-js .triage-if-duplicate {
+.triage form.triage-js .triage-if-duplicate,
+.triage form.triage-js .triage-if-inactive {
   display: none;
 }
 
 .triage form.triage-js[data-decision="accept"] .triage-if-accept,
 .triage form.triage-js[data-decision="reject"] .triage-if-reject,
-.triage form.triage-js[data-decision="duplicate"] .triage-if-duplicate {
+.triage form.triage-js[data-decision="duplicate"] .triage-if-duplicate,
+.triage form.triage-js[data-decision="inactive"] .triage-if-inactive {
   display: inline;
+}
+
+/* The close-inactive email has no "Thank you for your report." opening. */
+.triage form.triage-js[data-decision="inactive"] .triage-opening {
+  display: none;
 }
 
 .triage-if-duplicate input[name="duplicate_of"] {
